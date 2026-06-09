@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f0f11">
+<title>Second Brain</title>
+<link rel="manifest" href="manifest.json">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f0f11;
+  --bg2: #17171a;
+  --bg3: #1e1e22;
+  --bg4: #26262c;
+  --border: #2e2e36;
+  --text: #f0f0f0;
+  --text2: #a0a0b0;
+  --text3: #606070;
+  --accent: #7c6af7;
+  --accent2: #5b4dd6;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-xs: 5px;
+}
+[data-theme="light"] {
+  --bg: #f5f4f8;
+  --bg2: #ffffff;
+  --bg3: #f0eff5;
+  --bg4: #e8e7ef;
+  --border: #dddce8;
+  --text: #1a1a2e;
+  --text2: #5a5a7a;
+  --text3: #9a9ab0;
+  --accent: #6c5ce7;
+  --accent2: #5b4dd6;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+button{cursor:pointer;border:none;background:none;color:inherit;font:inherit}
+input,textarea{font:inherit;color:inherit;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;width:100%;outline:none;transition:border .2s}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:80px}
+a{color:var(--accent);text-decoration:none}
+
+/* Layout */
+#app{display:flex;flex-direction:column;min-height:100vh}
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border);background:var(--bg2);position:sticky;top:0;z-index:100}
+.header h1{font-size:20px;font-weight:700;letter-spacing:-0.5px}
+.header-actions{display:flex;gap:8px}
+.icon-btn{width:36px;height:36px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;background:var(--bg3);transition:background .2s}
+.icon-btn:hover{background:var(--bg4)}
+.main{flex:1;padding:20px;max-width:480px;margin:0 auto;width:100%}
+
+/* Nav tabs */
+.nav-tabs{display:flex;gap:4px;background:var(--bg3);border-radius:var(--radius);padding:4px;margin-bottom:20px}
+.nav-tab{flex:1;padding:8px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;color:var(--text2);transition:all .2s;text-align:center}
+.nav-tab.active{background:var(--bg2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+
+/* Cards */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px}
+
+/* Calendar */
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.cal-month{font-size:18px;font-weight:700}
+.cal-nav{display:flex;gap:4px}
+.cal-nav button{width:32px;height:32px;border-radius:var(--radius-sm);background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:16px;transition:background .2s}
+.cal-nav button:hover{background:var(--bg4)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-dow{text-align:center;font-size:11px;color:var(--text3);font-weight:600;padding:4px 0}
+.cal-cell{aspect-ratio:1;border-radius:var(--radius-xs);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:4px 2px;cursor:pointer;transition:background .15s;position:relative;overflow:hidden}
+.cal-cell:hover{background:var(--bg4)}
+.cal-cell.today .cal-date{background:var(--accent);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center}
+.cal-cell.other-month{opacity:.3}
+.cal-cell.selected{background:var(--bg4);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.cal-date{font-size:11px;font-weight:600;line-height:1;margin-bottom:2px;min-width:20px;text-align:center}
+.cal-dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:100%}
+.cal-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.cal-dot.done{opacity:1}
+.cal-dot.missed{opacity:.2}
+
+/* Streak banner */
+.streak-banner{background:linear-gradient(135deg,var(--accent2),var(--accent));border-radius:var(--radius);padding:16px;color:#fff;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.streak-num{font-size:40px;font-weight:800;line-height:1}
+.streak-label{font-size:13px;opacity:.8;margin-top:2px}
+.streak-best{text-align:right}
+.streak-best .n{font-size:22px;font-weight:700}
+.streak-best .l{font-size:11px;opacity:.8}
+
+/* Activity cards */
+.activity-row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--bg3);border-radius:var(--radius-sm);margin-bottom:8px;cursor:pointer;transition:background .15s}
+.activity-row:hover{background:var(--bg4)}
+.activity-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.activity-info{flex:1;min-width:0}
+.activity-name{font-size:14px;font-weight:600}
+.activity-meta{font-size:12px;color:var(--text2);margin-top:1px}
+.activity-streak{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.activity-streak .s{font-size:16px;font-weight:700;color:var(--accent)}
+.activity-streak .l{font-size:10px;color:var(--text3)}
+.check-btn{width:28px;height:28px;border-radius:50%;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.check-btn.done{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Day view */
+.day-view-header{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+.back-btn{width:36px;height:36px;border-radius:var(--radius-sm);background:var(--bg3);display:flex;align-items:center;justify-content:center;font-size:18px}
+.day-title{font-size:18px;font-weight:700}
+.timeline{display:flex;flex-direction:column;gap:0}
+.time-slot{display:flex;gap:12px;min-height:56px;position:relative}
+.time-label{width:44px;font-size:11px;color:var(--text3);padding-top:4px;flex-shrink:0;text-align:right}
+.time-line{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+.time-dot{width:8px;height:8px;border-radius:50%;background:var(--border);margin-top:6px;flex-shrink:0}
+.time-dot.has-entry{background:var(--accent)}
+.time-track{width:1px;background:var(--border);flex:1;margin-top:2px}
+.time-content{flex:1;padding-bottom:8px;padding-top:2px}
+.time-entry{background:var(--bg3);border-radius:var(--radius-sm);padding:10px;cursor:pointer;transition:background .15s;border-left:3px solid transparent}
+.time-entry:hover{background:var(--bg4)}
+.time-entry .act-tag{font-size:11px;font-weight:600;margin-bottom:4px}
+.time-entry .journal-text{font-size:13px;color:var(--text2);line-height:1.5}
+.time-add{font-size:12px;color:var(--text3);cursor:pointer;padding:4px 0}
+.time-add:hover{color:var(--accent)}
+
+/* Heatmap */
+.heatmap{display:grid;grid-template-columns:repeat(17,1fr);gap:2px;margin-top:8px}
+.heatmap-cell{aspect-ratio:1;border-radius:2px;background:var(--bg4)}
+.heatmap-cell[data-level="1"]{opacity:.3}
+.heatmap-cell[data-level="2"]{opacity:.55}
+.heatmap-cell[data-level="3"]{opacity:.8}
+.heatmap-cell[data-level="4"]{opacity:1}
+
+/* Activity profile */
+.profile-header{padding:20px;border-radius:var(--radius);margin-bottom:16px;color:#fff}
+.profile-icon{font-size:32px;margin-bottom:8px}
+.profile-name{font-size:22px;font-weight:800}
+.profile-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.profile-stat{background:rgba(255,255,255,.15);border-radius:var(--radius-sm);padding:10px;text-align:center}
+.profile-stat .n{font-size:20px;font-weight:800}
+.profile-stat .l{font-size:10px;opacity:.8;margin-top:2px}
+.journal-entry{background:var(--bg3);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px}
+.journal-entry .je-meta{font-size:11px;color:var(--text3);margin-bottom:6px}
+.journal-entry .je-text{font-size:14px;line-height:1.6;color:var(--text2)}
+
+/* Analytics */
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-box{background:var(--bg3);border-radius:var(--radius-sm);padding:12px;text-align:center}
+.stat-box .n{font-size:24px;font-weight:800;color:var(--accent)}
+.stat-box .l{font-size:11px;color:var(--text2);margin-top:2px}
+.chart-wrap{position:relative;height:180px;margin:8px 0}
+.bar-list{display:flex;flex-direction:column;gap:8px}
+.bar-row{display:flex;align-items:center;gap:8px}
+.bar-act{font-size:12px;color:var(--text2);width:80px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.bar-fill{height:100%;border-radius:4px;transition:width .5s ease}
+.bar-pct{font-size:11px;color:var(--text3);width:32px;text-align:right}
+
+/* Modal/Sheet */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:all}
+.sheet{background:var(--bg2);border-radius:var(--radius) var(--radius) 0 0;width:100%;max-width:480px;padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom));max-height:90vh;overflow-y:auto;transform:translateY(100%);transition:transform .3s cubic-bezier(.32,0,.15,1)}
+.overlay.open .sheet{transform:translateY(0)}
+.sheet-title{font-size:18px;font-weight:700;margin-bottom:16px}
+.sheet-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+
+/* Preset grid */
+.preset-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.preset-item{background:var(--bg3);border-radius:var(--radius-sm);padding:10px;text-align:center;cursor:pointer;transition:all .15s;border:2px solid transparent}
+.preset-item:hover{border-color:var(--accent);background:var(--bg4)}
+.preset-item.selected{border-color:var(--accent);background:rgba(124,106,247,.1)}
+.preset-item .pi-icon{font-size:22px;margin-bottom:4px}
+.preset-item .pi-name{font-size:11px;font-weight:600;color:var(--text2)}
+
+/* Color picker */
+.color-grid{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.color-swatch{width:28px;height:28px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:transform .15s}
+.color-swatch.selected{border-color:var(--text);transform:scale(1.15)}
+
+/* Settings */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:none}
+.setting-label{font-size:14px;font-weight:500}
+.setting-sub{font-size:12px;color:var(--text2);margin-top:2px}
+.toggle{width:44px;height:24px;background:var(--border);border-radius:12px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0}
+.toggle.on{background:var(--accent)}
+.toggle::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .2s}
+.toggle.on::after{transform:translateX(20px)}
+
+/* Primary button */
+.btn-primary{background:var(--accent);color:#fff;border-radius:var(--radius-sm);padding:12px 20px;font-size:15px;font-weight:600;width:100%;transition:background .2s}
+.btn-primary:hover{background:var(--accent2)}
+.btn-secondary{background:var(--bg3);color:var(--text);border-radius:var(--radius-sm);padding:12px 20px;font-size:15px;font-weight:600;transition:background .2s}
+.btn-secondary:hover{background:var(--bg4)}
+.btn-danger{background:#e53e3e;color:#fff;border-radius:var(--radius-sm);padding:10px 16px;font-size:14px;font-weight:600}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px}
+.empty-icon{font-size:48px;margin-bottom:12px}
+.empty h3{font-size:16px;font-weight:600;margin-bottom:6px}
+.empty p{font-size:13px;color:var(--text2);line-height:1.5}
+
+/* Fab */
+.fab{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));right:20px;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(124,106,247,.4);z-index:50;transition:transform .2s}
+.fab:hover{transform:scale(1.05)}
+
+/* Notification badge */
+.badge{background:var(--accent);color:#fff;border-radius:12px;font-size:10px;font-weight:700;padding:2px 6px;min-width:18px;text-align:center}
+
+/* Toast */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;font-size:13px;font-weight:500;z-index:300;opacity:0;transition:all .3s;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,.3)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Section label */
+.section-label{font-size:12px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;margin-top:16px}
+
+/* Input row */
+.input-row{display:flex;gap:8px;margin-bottom:8px}
+.input-row input{flex:1}
+
+/* Reminder time */
+.time-input{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;font-size:13px;color:var(--text);outline:none;width:120px}
+.time-input:focus{border-color:var(--accent)}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+/* Responsive tweaks */
+@media(min-width:520px){.main{padding:24px}}
+
+/* Animations */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.fade-in{animation:fadeIn .25s ease forwards}
+
+/* Streak fire */
+.fire{display:inline-block;animation:flicker .8s ease-in-out infinite alternate}
+@keyframes flicker{from{transform:scale(1)}to{transform:scale(1.1) rotate(3deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h1 id="header-title">Second Brain</h1>
+    <div class="header-actions">
+      <button class="icon-btn" id="theme-btn" title="Toggle theme">☀️</button>
+      <button class="icon-btn" id="settings-btn" title="Settings">⚙️</button>
+    </div>
+  </div>
+  <div class="main" id="main-content"></div>
+</div>
+
+<!-- Nav tabs rendered inside main -->
+
+<!-- Overlay/Sheet -->
+<div class="overlay" id="overlay" onclick="handleOverlayClick(event)">
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div id="sheet-content"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA MODEL
+// ═══════════════════════════════════════════════
+const COLORS = ['#7c6af7','#f7706a','#6af7b0','#f7c96a','#6ab8f7','#f76adc','#a3f76a','#f7956a','#6af7e8','#c46af7'];
+const PRESET_ACTIVITIES = [
+  {id:'reading',name:'Reading',icon:'📚',color:'#6ab8f7'},
+  {id:'exercise',name:'Exercise',icon:'🏃',color:'#6af7b0'},
+  {id:'meditation',name:'Meditation',icon:'🧘',color:'#c46af7'},
+  {id:'journaling',name:'Journaling',icon:'📝',color:'#f7c96a'},
+  {id:'coding',name:'Coding',icon:'💻',color:'#7c6af7'},
+  {id:'walking',name:'Walking',icon:'🚶',color:'#a3f76a'},
+  {id:'prayer',name:'Prayer',icon:'🙏',color:'#f7956a'},
+  {id:'learning',name:'Learning',icon:'🎓',color:'#f76adc'},
+  {id:'water',name:'Water intake',icon:'💧',color:'#6af7e8'},
+  {id:'sleep',name:'Sleep',icon:'😴',color:'#6ab8f7'},
+  {id:'diet',name:'Healthy diet',icon:'🥗',color:'#a3f76a'},
+  {id:'gratitude',name:'Gratitude',icon:'❤️',color:'#f7706a'},
+];
+
+let state = {
+  activities: [],
+  logs: {},       // { 'YYYY-MM-DD': { activityId: { done: bool, entries: [{time,note,duration}] } } }
+  view: 'calendar',
+  currentDate: new Date(),
+  selectedDate: null,
+  profileActivity: null,
+  theme: 'dark',
+  reminders: {},  // { activityId: 'HH:MM' }
+};
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('secondbrain_v2');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state = { ...state, ...parsed };
+      state.currentDate = new Date();
+      state.selectedDate = null;
+      state.view = 'calendar';
+    }
+  } catch(e) {}
+  if (state.theme === 'light') document.documentElement.setAttribute('data-theme','light');
+}
+
+function saveState() {
+  const toSave = { activities: state.activities, logs: state.logs, theme: state.theme, reminders: state.reminders };
+  localStorage.setItem('secondbrain_v2', JSON.stringify(toSave));
+}
+
+// ═══════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════
+function dateKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function parseKey(k) {
+  const [y,m,d] = k.split('-').map(Number);
+  return new Date(y, m-1, d);
+}
+function today() { return dateKey(new Date()); }
+function monthName(d) { return d.toLocaleDateString('en-US',{month:'long',year:'numeric'}); }
+function shortDay(d) { return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}); }
+
+function getLog(dateStr, actId) {
+  if (!state.logs[dateStr]) return null;
+  return state.logs[dateStr][actId] || null;
+}
+function isDone(dateStr, actId) {
+  const l = getLog(dateStr, actId);
+  return l && l.done;
+}
+function setDone(dateStr, actId, done) {
+  if (!state.logs[dateStr]) state.logs[dateStr] = {};
+  if (!state.logs[dateStr][actId]) state.logs[dateStr][actId] = { done: false, entries: [] };
+  state.logs[dateStr][actId].done = done;
+  saveState();
+}
+function addEntry(dateStr, actId, time, note, duration) {
+  if (!state.logs[dateStr]) state.logs[dateStr] = {};
+  if (!state.logs[dateStr][actId]) state.logs[dateStr][actId] = { done: true, entries: [] };
+  state.logs[dateStr][actId].entries.push({ time, note, duration, id: Date.now() });
+  state.logs[dateStr][actId].done = true;
+  saveState();
+}
+function deleteEntry(dateStr, actId, entryId) {
+  const log = getLog(dateStr, actId);
+  if (!log) return;
+  log.entries = log.entries.filter(e => e.id !== entryId);
+  saveState();
+}
+
+function getStreak(actId) {
+  let streak = 0;
+  let d = new Date();
+  // if today not done yet, start from yesterday
+  if (!isDone(dateKey(d), actId)) d.setDate(d.getDate()-1);
+  while (true) {
+    if (!isDone(dateKey(d), actId)) break;
+    streak++;
+    d.setDate(d.getDate()-1);
+    if (streak > 3650) break;
+  }
+  return streak;
+}
+function getBestStreak(actId) {
+  let best = 0, cur = 0;
+  const keys = Object.keys(state.logs).sort();
+  const set = new Set(keys.filter(k => isDone(k, actId)));
+  if (set.size === 0) return 0;
+  const sorted = [...set].sort();
+  let prev = null;
+  for (const k of sorted) {
+    const d = parseKey(k);
+    if (prev) {
+      const diff = (d - prev) / 86400000;
+      if (diff === 1) cur++;
+      else cur = 1;
+    } else cur = 1;
+    if (cur > best) best = cur;
+    prev = d;
+  }
+  return best;
+}
+function getTotalDone(actId) {
+  return Object.keys(state.logs).filter(k => isDone(k, actId)).length;
+}
+function getWeekDone(actId) {
+  let count = 0;
+  for (let i=0; i<7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    if (isDone(dateKey(d), actId)) count++;
+  }
+  return count;
+}
+function getAllEntries(actId) {
+  const entries = [];
+  for (const [dateStr, acts] of Object.entries(state.logs)) {
+    if (acts[actId] && acts[actId].entries) {
+      for (const e of acts[actId].entries) {
+        entries.push({ ...e, dateStr });
+      }
+    }
+  }
+  return entries.sort((a,b) => b.dateStr.localeCompare(a.dateStr) || b.id - a.id);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ═══════════════════════════════════════════════
+// RENDER ENGINE
+// ═══════════════════════════════════════════════
+function render() {
+  const mc = document.getElementById('main-content');
+  const ht = document.getElementById('header-title');
+
+  if (state.view === 'profile' && state.profileActivity) {
+    ht.textContent = state.profileActivity.icon + ' ' + state.profileActivity.name;
+    mc.innerHTML = renderProfile(state.profileActivity);
+    mc.classList.add('fade-in');
+    return;
+  }
+
+  ht.textContent = 'Second Brain';
+
+  const tabs = `<div class="nav-tabs">
+    <button class="nav-tab ${state.view==='calendar'?'active':''}" onclick="switchView('calendar')">Calendar</button>
+    <button class="nav-tab ${state.view==='today'?'active':''}" onclick="switchView('today')">Today</button>
+    <button class="nav-tab ${state.view==='analytics'?'active':''}" onclick="switchView('analytics')">Analytics</button>
+    <button class="nav-tab ${state.view==='activities'?'active':''}" onclick="switchView('activities')">Activities</button>
+  </div>`;
+
+  let content = '';
+  if (state.view === 'calendar') content = renderCalendarView();
+  else if (state.view === 'today') content = renderTodayView();
+  else if (state.view === 'analytics') content = renderAnalyticsView();
+  else if (state.view === 'activities') content = renderActivitiesView();
+  else if (state.view === 'dayview') content = renderDayView();
+
+  mc.innerHTML = tabs + content;
+  mc.classList.add('fade-in');
+  setTimeout(() => mc.classList.remove('fade-in'), 300);
+
+  // render charts after DOM
+  if (state.view === 'analytics') renderCharts();
+}
+
+// ═══════════════════════════════════════════════
+// CALENDAR VIEW
+// ═══════════════════════════════════════════════
+function renderCalendarView() {
+  const d = state.currentDate;
+  const year = d.getFullYear(), month = d.getMonth();
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month+1, 0).getDate();
+  const todayStr = today();
+
+  // Overall streak (all activities combined)
+  let totalStreak = 0;
+  let tempD = new Date();
+  while(true) {
+    const k = dateKey(tempD);
+    const hasAny = state.activities.some(a => isDone(k, a.id));
+    if (!hasAny) break;
+    totalStreak++;
+    tempD.setDate(tempD.getDate()-1);
+    if (totalStreak > 3650) break;
+  }
+  let bestTotal = 0, curT = 0;
+  const allDone = new Set(Object.keys(state.logs).filter(k => state.activities.some(a => isDone(k, a.id))));
+  [...allDone].sort().forEach(k => {
+    // simplified best streak
+    curT++;
+    if (curT > bestTotal) bestTotal = curT;
+  });
+
+  const streakBanner = state.activities.length > 0 ? `
+    <div class="streak-banner">
+      <div>
+        <div class="streak-num">${totalStreak} <span class="fire">🔥</span></div>
+        <div class="streak-label">day overall streak</div>
+      </div>
+      <div class="streak-best">
+        <div class="n">${bestTotal}</div>
+        <div class="l">best streak</div>
+      </div>
+    </div>` : '';
+
+  // DOW headers
+  const dows = ['Su','Mo','Tu','We','Th','Fr','Sa'];
+  let calHtml = '<div class="cal-grid">';
+  dows.forEach(d => calHtml += `<div class="cal-dow">${d}</div>`);
+
+  // Empty cells before month starts
+  for (let i=0; i<firstDay; i++) {
+    calHtml += '<div class="cal-cell other-month"></div>';
+  }
+  for (let day=1; day<=daysInMonth; day++) {
+    const cellDate = new Date(year, month, day);
+    const cellKey = dateKey(cellDate);
+    const isToday = cellKey === todayStr;
+    const isSelected = state.selectedDate === cellKey;
+    const dots = state.activities.map(a => {
+      const done = isDone(cellKey, a.id);
+      return `<div class="cal-dot ${done?'done':'missed'}" style="background:${a.color}"></div>`;
+    }).join('');
+    calHtml += `<div class="cal-cell${isToday?' today':''}${isSelected?' selected':''}" onclick="selectDay('${cellKey}')">
+      <div class="cal-date">${day}</div>
+      <div class="cal-dots">${dots}</div>
+    </div>`;
+  }
+  calHtml += '</div>';
+
+  // Day detail if selected
+  let dayDetail = '';
+  if (state.selectedDate) {
+    const sd = parseKey(state.selectedDate);
+    dayDetail = `<div class="card" style="margin-top:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="font-weight:600">${sd.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div>
+        <button onclick="openDayView('${state.selectedDate}')" style="font-size:12px;color:var(--accent);font-weight:600">Full view →</button>
+      </div>
+      ${state.activities.length === 0 ? '<div style="font-size:13px;color:var(--text2)">No activities set up yet.</div>' :
+        state.activities.map(a => {
+          const done = isDone(state.selectedDate, a.id);
+          return `<div class="activity-row" onclick="openDayView('${state.selectedDate}')">
+            <div class="activity-dot" style="background:${a.color}"></div>
+            <div class="activity-info">
+              <div class="activity-name">${a.icon} ${a.name}</div>
+            </div>
+            <button class="check-btn ${done?'done':''}" onclick="event.stopPropagation();toggleDone('${state.selectedDate}','${a.id}')">${done?'✓':''}</button>
+          </div>`;
+        }).join('')
+      }
+    </div>`;
+  }
+
+  return `
+    ${streakBanner}
+    <div class="card">
+      <div class="cal-header">
+        <div class="cal-month">${monthName(d)}</div>
+        <div class="cal-nav">
+          <button onclick="changeMonth(-1)">‹</button>
+          <button onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      ${calHtml}
+    </div>
+    ${dayDetail}
+    ${state.activities.length === 0 ? renderEmptyActivities() : ''}
+  `;
+}
+
+function renderEmptyActivities() {
+  return `<div class="empty">
+    <div class="empty-icon">✨</div>
+    <h3>Set up your first activity</h3>
+    <p>Go to the Activities tab to add habits you want to track.</p>
+    <br>
+    <button class="btn-primary" style="width:auto;padding:10px 24px" onclick="switchView('activities')">Add activities</button>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// TODAY VIEW
+// ═══════════════════════════════════════════════
+function renderTodayView() {
+  const todayStr = today();
+  const todayDate = new Date();
+  const doneCount = state.activities.filter(a => isDone(todayStr, a.id)).length;
+
+  if (state.activities.length === 0) return renderEmptyActivities();
+
+  const progress = state.activities.length > 0 ? Math.round((doneCount/state.activities.length)*100) : 0;
+
+  let html = `
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div style="font-size:16px;font-weight:700">${todayDate.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div>
+        <div style="font-size:13px;color:var(--text2)">${doneCount}/${state.activities.length} done</div>
+      </div>
+      <div style="height:6px;background:var(--bg4);border-radius:3px;overflow:hidden">
+        <div style="height:100%;width:${progress}%;background:var(--accent);border-radius:3px;transition:width .5s ease"></div>
+      </div>
+    </div>
+    <div class="section-label">Today's activities</div>
+  `;
+
+  html += state.activities.map(a => {
+    const done = isDone(todayStr, a.id);
+    const streak = getStreak(a.id);
+    const entries = (getLog(todayStr, a.id)?.entries || []);
+    return `<div class="activity-row" onclick="openDayView('${todayStr}')">
+      <div class="activity-dot" style="background:${a.color};width:14px;height:14px"></div>
+      <div class="activity-info">
+        <div class="activity-name">${a.icon} ${a.name}</div>
+        <div class="activity-meta">${streak > 0 ? `🔥 ${streak} day streak` : 'No streak yet'} ${entries.length > 0 ? '· '+entries.length+' note'+(entries.length>1?'s':'') : ''}</div>
+      </div>
+      <div class="activity-streak">
+        <div class="s">${streak}</div>
+        <div class="l">streak</div>
+      </div>
+      <button class="check-btn ${done?'done':''}" onclick="event.stopPropagation();toggleDone('${todayStr}','${a.id}')">${done?'✓':''}</button>
+    </div>`;
+  }).join('');
+
+  html += `<br><button class="btn-secondary" style="width:100%" onclick="openDayView('${todayStr}')">📅 Open full day timeline</button>`;
+
+  return html;
+}
+
+// ═══════════════════════════════════════════════
+// DAY VIEW
+// ═══════════════════════════════════════════════
+function renderDayView() {
+  const dateStr = state.selectedDate || today();
+  const d = parseKey(dateStr);
+  const hours = [];
+  for (let h=6; h<=23; h++) hours.push(h);
+
+  // Collect all entries for this day across all activities
+  const allEntries = {};
+  for (const a of state.activities) {
+    const log = getLog(dateStr, a.id);
+    if (log && log.entries) {
+      log.entries.forEach(e => {
+        const hr = parseInt(e.time.split(':')[0]);
+        if (!allEntries[hr]) allEntries[hr] = [];
+        allEntries[hr].push({ ...e, activity: a });
+      });
+    }
+  }
+
+  let timeline = '';
+  for (const hr of hours) {
+    const label = hr === 12 ? '12pm' : hr < 12 ? `${hr}am` : `${hr-12}pm`;
+    const entries = allEntries[hr] || [];
+    const hasEntry = entries.length > 0;
+
+    const entryHtml = entries.map(e => `
+      <div class="time-entry" style="border-left-color:${e.activity.color};margin-bottom:6px" onclick="openEntrySheet('${dateStr}','${e.activity.id}',${e.id})">
+        <div class="act-tag" style="color:${e.activity.color}">${e.activity.icon} ${e.activity.name}${e.duration?' · '+e.duration+' min':''}</div>
+        ${e.note ? `<div class="journal-text">${e.note}</div>` : '<div class="journal-text" style="color:var(--text3);font-style:italic">No notes</div>'}
+      </div>`).join('');
+
+    timeline += `<div class="time-slot">
+      <div class="time-label">${label}</div>
+      <div class="time-line">
+        <div class="time-dot ${hasEntry?'has-entry':''}"></div>
+        <div class="time-track"></div>
+      </div>
+      <div class="time-content">
+        ${entryHtml}
+        <div class="time-add" onclick="openAddEntrySheet('${dateStr}',${hr})">+ log here</div>
+      </div>
+    </div>`;
+  }
+
+  const doneCount = state.activities.filter(a => isDone(dateStr, a.id)).length;
+
+  return `
+    <div class="day-view-header">
+      <button class="back-btn" onclick="goBack()">←</button>
+      <div>
+        <div class="day-title">${d.toLocaleDateString('en-US',{weekday:'long'})}</div>
+        <div style="font-size:13px;color:var(--text2)">${d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})} · ${doneCount}/${state.activities.length} done</div>
+      </div>
+    </div>
+
+    ${state.activities.length > 0 ? `
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title">Activities</div>
+      ${state.activities.map(a => {
+        const done = isDone(dateStr, a.id);
+        return `<div class="activity-row" style="cursor:default">
+          <div class="activity-dot" style="background:${a.color}"></div>
+          <div class="activity-info"><div class="activity-name">${a.icon} ${a.name}</div></div>
+          <button class="check-btn ${done?'done':''}" onclick="toggleDone('${dateStr}','${a.id}')">${done?'✓':''}</button>
+        </div>`;
+      }).join('')}
+    </div>` : ''}
+
+    <div class="section-label">Timeline</div>
+    <div class="timeline">${timeline}</div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// ANALYTICS VIEW
+// ═══════════════════════════════════════════════
+function renderAnalyticsView() {
+  if (state.activities.length === 0) return renderEmptyActivities();
+
+  const todayStr = today();
+  const totalDays = Object.keys(state.logs).length;
+  const totalEntries = Object.values(state.logs).reduce((sum, d) => {
+    return sum + Object.values(d).reduce((s, a) => s + (a.entries?.length||0), 0);
+  }, 0);
+  const topStreak = Math.max(0, ...state.activities.map(a => getStreak(a.id)));
+  const todayDone = state.activities.filter(a => isDone(todayStr, a.id)).length;
+
+  // Weekly bars
+  const weekBars = state.activities.map(a => {
+    const done = getWeekDone(a.id);
+    const pct = Math.round((done/7)*100);
+    return `<div class="bar-row">
+      <div class="bar-act" title="${a.name}">${a.icon} ${a.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${a.color}"></div></div>
+      <div class="bar-pct">${done}/7</div>
+    </div>`;
+  }).join('');
+
+  // Monthly bars
+  const daysInThisMonth = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
+  const monthBars = state.activities.map(a => {
+    let count = 0;
+    for (let i=1; i<=daysInThisMonth; i++) {
+      const d = new Date(new Date().getFullYear(), new Date().getMonth(), i);
+      if (d <= new Date() && isDone(dateKey(d), a.id)) count++;
+    }
+    const pct = Math.round((count/daysInThisMonth)*100);
+    return `<div class="bar-row">
+      <div class="bar-act" title="${a.name}">${a.icon} ${a.name}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${a.color}"></div></div>
+      <div class="bar-pct">${count}/${daysInThisMonth}</div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="analytics-grid">
+      <div class="stat-box"><div class="n">${todayDone}</div><div class="l">done today</div></div>
+      <div class="stat-box"><div class="n">${topStreak}🔥</div><div class="l">top streak</div></div>
+      <div class="stat-box"><div class="n">${totalDays}</div><div class="l">active days</div></div>
+      <div class="stat-box"><div class="n">${totalEntries}</div><div class="l">journal notes</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">This week</div>
+      <div class="bar-list">${weekBars}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">This month</div>
+      <div class="bar-list">${monthBars}</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Streaks leaderboard</div>
+      ${[...state.activities].sort((a,b) => getStreak(b.id)-getStreak(a.id)).map((a,i) => {
+        const s = getStreak(a.id);
+        const best = getBestStreak(a.id);
+        return `<div class="activity-row" onclick="openProfile('${a.id}')" style="cursor:pointer">
+          <div style="width:20px;font-size:13px;color:var(--text3);font-weight:700">${i+1}</div>
+          <div class="activity-dot" style="background:${a.color}"></div>
+          <div class="activity-info">
+            <div class="activity-name">${a.icon} ${a.name}</div>
+            <div class="activity-meta">Best: ${best} days</div>
+          </div>
+          <div class="activity-streak">
+            <div class="s">${s}🔥</div>
+            <div class="l">current</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// ACTIVITIES VIEW
+// ═══════════════════════════════════════════════
+function renderActivitiesView() {
+  let html = '';
+
+  if (state.activities.length > 0) {
+    html += '<div class="section-label">Your activities</div>';
+    html += state.activities.map(a => {
+      const streak = getStreak(a.id);
+      const total = getTotalDone(a.id);
+      return `<div class="activity-row" onclick="openProfile('${a.id}')">
+        <div class="activity-dot" style="background:${a.color};width:14px;height:14px"></div>
+        <div class="activity-info">
+          <div class="activity-name">${a.icon} ${a.name}</div>
+          <div class="activity-meta">${streak > 0 ? `🔥 ${streak} day streak` : 'No streak yet'} · ${total} total days</div>
+        </div>
+        <div class="activity-streak">
+          <div class="s">${streak}</div>
+          <div class="l">streak</div>
+        </div>
+        <button onclick="event.stopPropagation();deleteActivity('${a.id}')" style="color:var(--text3);font-size:16px;padding:4px 8px">✕</button>
+      </div>`;
+    }).join('');
+    html += '<br>';
+  }
+
+  html += `<button class="btn-primary" onclick="openAddActivitySheet()">+ Add activity</button>`;
+
+  if (state.activities.length === 0) {
+    html += `<div class="empty" style="padding-top:20px">
+      <div class="empty-icon">🌱</div>
+      <h3>No activities yet</h3>
+      <p>Add habits you want to track. Choose from presets or create your own.</p>
+    </div>`;
+  }
+
+  return html;
+}
+
+// ═══════════════════════════════════════════════
+// ACTIVITY PROFILE VIEW
+// ═══════════════════════════════════════════════
+function renderProfile(act) {
+  const streak = getStreak(act.id);
+  const best = getBestStreak(act.id);
+  const total = getTotalDone(act.id);
+  const weekDone = getWeekDone(act.id);
+  const allEntries = getAllEntries(act.id);
+
+  // Build 17-week heatmap (119 days)
+  let heatmap = '<div class="heatmap">';
+  for (let i=118; i>=0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate()-i);
+    const done = isDone(dateKey(d), act.id);
+    const level = done ? (Math.random() > 0.5 ? 4 : 3) : 0; // simplified
+    heatmap += `<div class="heatmap-cell" style="background:${done?act.color:'var(--bg4)'};opacity:${done?0.85:1}" title="${dateKey(d)}"></div>`;
+  }
+  heatmap += '</div>';
+
+  const entriesHtml = allEntries.length === 0
+    ? `<div style="text-align:center;padding:24px;color:var(--text2);font-size:13px">No journal entries yet.<br>Tap any time slot in the day view to add one.</div>`
+    : allEntries.map(e => {
+        const d = parseKey(e.dateStr);
+        return `<div class="journal-entry">
+          <div class="je-meta">${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})} at ${e.time}${e.duration?' · '+e.duration+' min':''}</div>
+          <div class="je-text">${e.note || '<em style="color:var(--text3)">No notes written</em>'}</div>
+        </div>`;
+      }).join('');
+
+  return `
+    <button class="back-btn" onclick="goBack()" style="margin-bottom:12px">← Back</button>
+
+    <div class="profile-header" style="background:${act.color}20;border:1px solid ${act.color}40">
+      <div class="profile-icon">${act.icon}</div>
+      <div class="profile-name" style="color:${act.color}">${act.name}</div>
+      <div class="profile-stats">
+        <div class="profile-stat" style="background:${act.color}20;color:${act.color}">
+          <div class="n">${streak}🔥</div>
+          <div class="l">streak</div>
+        </div>
+        <div class="profile-stat" style="background:${act.color}20;color:${act.color}">
+          <div class="n">${best}</div>
+          <div class="l">best streak</div>
+        </div>
+        <div class="profile-stat" style="background:${act.color}20;color:${act.color}">
+          <div class="n">${total}</div>
+          <div class="l">total days</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Activity heatmap (last 17 weeks)</div>
+      ${heatmap}
+    </div>
+
+    <div class="card">
+      <div class="card-title">This week</div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div style="font-size:28px;font-weight:800;color:${act.color}">${weekDone}/7</div>
+        <div style="font-size:13px;color:var(--text2)">days completed</div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:12px">
+        ${Array.from({length:7},(_,i) => {
+          const d = new Date();
+          d.setDate(d.getDate() - (6-i));
+          const done = isDone(dateKey(d), act.id);
+          const dow = d.toLocaleDateString('en-US',{weekday:'short'}).slice(0,2);
+          return `<div style="flex:1;text-align:center">
+            <div style="width:100%;aspect-ratio:1;border-radius:6px;background:${done?act.color:'var(--bg4)'};opacity:${done?1:0.4};margin-bottom:4px"></div>
+            <div style="font-size:10px;color:var(--text3)">${dow}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Journal — all entries (${allEntries.length})</div>
+      ${entriesHtml}
+    </div>
+  `;
+}
+
+// ═══════════════════════════════════════════════
+// SHEETS
+// ═══════════════════════════════════════════════
+let _sheetActivityId = null, _sheetHour = null, _sheetDateStr = null;
+let _sheetEntryId = null;
+let _editIcon = '📌', _editColor = COLORS[0];
+
+function openSheet(html) {
+  document.getElementById('sheet-content').innerHTML = html;
+  document.getElementById('overlay').classList.add('open');
+}
+function closeSheet() {
+  document.getElementById('overlay').classList.remove('open');
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('overlay')) closeSheet();
+}
+
+function openAddActivitySheet() {
+  const existingIds = new Set(state.activities.map(a => a.id));
+  const presetHtml = PRESET_ACTIVITIES.map(p => {
+    const already = existingIds.has(p.id);
+    return `<div class="preset-item ${already?'selected':''}" onclick="${already?'':'selectPreset(\''+p.id+'\')'}">
+      <div class="pi-icon">${p.icon}</div>
+      <div class="pi-name">${p.name}</div>
+      ${already?'<div style="font-size:10px;color:var(--accent)">added</div>':''}
+    </div>`;
+  }).join('');
+
+  const colorSwatches = COLORS.map((c,i) => `<div class="color-swatch ${i===0?'selected':''}" style="background:${c}" onclick="selectColor('${c}',this)"></div>`).join('');
+
+  openSheet(`
+    <div class="sheet-title">Add activity</div>
+    <div class="section-label">Quick add from presets</div>
+    <div class="preset-grid">${presetHtml}</div>
+    <div class="section-label">Create custom</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button id="icon-pick-btn" onclick="openIconPicker()" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;font-size:20px;min-width:48px">${_editIcon}</button>
+      <input type="text" id="custom-name" placeholder="Activity name" style="flex:1">
+    </div>
+    <div class="section-label">Colour</div>
+    <div class="color-grid">${colorSwatches}</div>
+    <br>
+    <button class="btn-primary" onclick="addCustomActivity()">Add custom activity</button>
+  `);
+  _editColor = COLORS[0];
+  _editIcon = '📌';
+}
+
+const ICONS = ['📚','🏃','🧘','📝','💻','🚶','🙏','🎓','💧','😴','🥗','❤️','🎵','🎨','🏋️','🧠','🌅','🚴','🏊','📖','✍️','🎯','🌿','⭐','🔥','💪','🧩','🎭','📌','🌱'];
+
+function openIconPicker() {
+  const iconGrid = ICONS.map(ic => `<button onclick="selectIcon('${ic}')" style="font-size:22px;padding:8px;background:var(--bg3);border:none;border-radius:var(--radius-sm);cursor:pointer">${ic}</button>`).join('');
+  openSheet(`
+    <div class="sheet-title">Pick an icon</div>
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${iconGrid}</div>
+    <br>
+    <button class="btn-secondary" style="width:100%" onclick="openAddActivitySheet()">← Back</button>
+  `);
+}
+function selectIcon(ic) { _editIcon = ic; openAddActivitySheet(); }
+
+function selectPreset(presetId) {
+  const preset = PRESET_ACTIVITIES.find(p => p.id === presetId);
+  if (!preset) return;
+  if (state.activities.find(a => a.id === preset.id)) { showToast('Already added!'); return; }
+  state.activities.push({ id: preset.id, name: preset.name, icon: preset.icon, color: preset.color });
+  saveState();
+  closeSheet();
+  showToast(`${preset.icon} ${preset.name} added!`);
+  render();
+}
+
+function selectColor(c, el) {
+  _editColor = c;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function addCustomActivity() {
+  const nameEl = document.getElementById('custom-name');
+  const name = nameEl ? nameEl.value.trim() : '';
+  if (!name) { showToast('Enter a name first'); return; }
+  const id = 'custom_' + Date.now();
+  state.activities.push({ id, name, icon: _editIcon, color: _editColor });
+  saveState();
+  closeSheet();
+  showToast(`${_editIcon} ${name} added!`);
+  render();
+}
+
+function openAddEntrySheet(dateStr, hour) {
+  _sheetDateStr = dateStr;
+  _sheetHour = hour;
+  const timeStr = `${String(hour).padStart(2,'0')}:00`;
+
+  if (state.activities.length === 0) { showToast('Add an activity first'); return; }
+
+  const actOpts = state.activities.map(a => `<option value="${a.id}">${a.icon} ${a.name}</option>`).join('');
+
+  openSheet(`
+    <div class="sheet-title">Log entry</div>
+    <div class="section-label">Activity</div>
+    <select id="entry-act" style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;width:100%;font-size:14px;color:var(--text);outline:none;margin-bottom:12px">
+      ${actOpts}
+    </select>
+    <div class="section-label">Time</div>
+    <input type="time" id="entry-time" value="${timeStr}" style="margin-bottom:12px">
+    <div class="section-label">Duration (minutes, optional)</div>
+    <input type="number" id="entry-dur" placeholder="e.g. 30" style="margin-bottom:12px">
+    <div class="section-label">Journal note</div>
+    <textarea id="entry-note" placeholder="What did you do? How did it go? Any reflections..." style="margin-bottom:16px"></textarea>
+    <button class="btn-primary" onclick="submitEntry()">Save entry</button>
+  `);
+}
+
+function submitEntry() {
+  const actId = document.getElementById('entry-act')?.value;
+  const time = document.getElementById('entry-time')?.value || `${String(_sheetHour).padStart(2,'0')}:00`;
+  const note = document.getElementById('entry-note')?.value.trim() || '';
+  const duration = document.getElementById('entry-dur')?.value || '';
+  if (!actId) return;
+  addEntry(_sheetDateStr, actId, time, note, duration);
+  closeSheet();
+  showToast('Entry saved ✓');
+  render();
+}
+
+function openEntrySheet(dateStr, actId, entryId) {
+  const log = getLog(dateStr, actId);
+  if (!log) return;
+  const entry = log.entries.find(e => e.id === entryId);
+  if (!entry) return;
+  const act = state.activities.find(a => a.id === actId);
+  if (!act) return;
+
+  _sheetDateStr = dateStr;
+  _sheetActivityId = actId;
+  _sheetEntryId = entryId;
+
+  openSheet(`
+    <div class="sheet-title">${act.icon} ${act.name}</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:16px">${parseKey(dateStr).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})} at ${entry.time}</div>
+    <div class="section-label">Time</div>
+    <input type="time" id="edit-time" value="${entry.time}" style="margin-bottom:12px">
+    <div class="section-label">Duration (minutes)</div>
+    <input type="number" id="edit-dur" value="${entry.duration||''}" placeholder="e.g. 30" style="margin-bottom:12px">
+    <div class="section-label">Journal note</div>
+    <textarea id="edit-note" style="margin-bottom:16px">${entry.note||''}</textarea>
+    <button class="btn-primary" onclick="saveEditedEntry()" style="margin-bottom:8px">Save changes</button>
+    <button class="btn-danger" style="width:100%" onclick="confirmDeleteEntry()">Delete entry</button>
+  `);
+}
+
+function saveEditedEntry() {
+  const log = getLog(_sheetDateStr, _sheetActivityId);
+  if (!log) return;
+  const entry = log.entries.find(e => e.id === _sheetEntryId);
+  if (!entry) return;
+  entry.time = document.getElementById('edit-time')?.value || entry.time;
+  entry.duration = document.getElementById('edit-dur')?.value || '';
+  entry.note = document.getElementById('edit-note')?.value.trim() || '';
+  saveState();
+  closeSheet();
+  showToast('Updated ✓');
+  render();
+}
+
+function confirmDeleteEntry() {
+  deleteEntry(_sheetDateStr, _sheetActivityId, _sheetEntryId);
+  closeSheet();
+  showToast('Entry deleted');
+  render();
+}
+
+function openSettingsSheet() {
+  const isDark = state.theme !== 'light';
+  openSheet(`
+    <div class="sheet-title">Settings</div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Dark mode</div>
+        <div class="setting-sub">Toggle between light and dark</div>
+      </div>
+      <div class="toggle ${isDark?'on':''}" onclick="toggleTheme(this)"></div>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Daily reminder</div>
+        <div class="setting-sub">Browser notification each day</div>
+      </div>
+      <input type="time" class="time-input" id="reminder-time" value="${state.reminders.daily||'09:00'}" onchange="setReminder(this.value)">
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Export data</div>
+        <div class="setting-sub">Download all your data as JSON</div>
+      </div>
+      <button class="btn-secondary" style="padding:8px 14px;font-size:13px" onclick="exportData()">Export</button>
+    </div>
+
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Import data</div>
+        <div class="setting-sub">Restore from a JSON backup</div>
+      </div>
+      <button class="btn-secondary" style="padding:8px 14px;font-size:13px" onclick="document.getElementById('import-file').click()">Import</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(this)">
+    </div>
+
+    <br>
+    <div style="background:var(--bg3);border-radius:var(--radius);padding:14px;font-size:12px;color:var(--text2);line-height:1.6">
+      <strong style="color:var(--text)">🔄 GitHub sync</strong><br>
+      Your data lives in this browser right now. To sync across devices via GitHub, see the setup guide — tap the 📋 button in the header.
+    </div>
+
+    <br>
+    <button class="btn-danger" style="width:100%" onclick="confirmClearData()">Clear all data</button>
+  `);
+}
+
+function toggleTheme(el) {
+  el.classList.toggle('on');
+  state.theme = el.classList.contains('on') ? 'dark' : 'light';
+  if (state.theme === 'light') {
+    document.documentElement.setAttribute('data-theme','light');
+    document.getElementById('theme-btn').textContent = '🌙';
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    document.getElementById('theme-btn').textContent = '☀️';
+  }
+  saveState();
+}
+
+function setReminder(time) {
+  state.reminders.daily = time;
+  saveState();
+  if (Notification.permission === 'default') {
+    Notification.requestPermission().then(p => {
+      if (p === 'granted') showToast('Reminders enabled for ' + time);
+    });
+  } else if (Notification.permission === 'granted') {
+    showToast('Reminder set for ' + time);
+  } else {
+    showToast('Please allow notifications in browser settings');
+  }
+}
+
+function exportData() {
+  const data = { activities: state.activities, logs: state.logs, reminders: state.reminders, exported: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `secondbrain-${today()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Data exported!');
+}
+
+function importData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (data.activities) state.activities = data.activities;
+      if (data.logs) state.logs = data.logs;
+      if (data.reminders) state.reminders = data.reminders;
+      saveState();
+      closeSheet();
+      showToast('Data imported!');
+      render();
+    } catch(err) { showToast('Invalid file'); }
+  };
+  reader.readAsText(file);
+}
+
+function confirmClearData() {
+  if (confirm('Delete ALL data? This cannot be undone.')) {
+    state.activities = [];
+    state.logs = {};
+    state.reminders = {};
+    saveState();
+    closeSheet();
+    showToast('Data cleared');
+    render();
+  }
+}
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+let _prevView = 'calendar';
+
+function switchView(v) {
+  _prevView = state.view;
+  state.view = v;
+  state.selectedDate = null;
+  render();
+}
+
+function selectDay(dateStr) {
+  state.selectedDate = state.selectedDate === dateStr ? null : dateStr;
+  render();
+}
+
+function openDayView(dateStr) {
+  _prevView = state.view;
+  state.selectedDate = dateStr;
+  state.view = 'dayview';
+  render();
+}
+
+function goBack() {
+  if (state.view === 'profile') {
+    state.view = _prevView || 'activities';
+    state.profileActivity = null;
+    render();
+  } else if (state.view === 'dayview') {
+    state.view = _prevView || 'calendar';
+    render();
+  }
+}
+
+function openProfile(actId) {
+  const act = state.activities.find(a => a.id === actId);
+  if (!act) return;
+  _prevView = state.view;
+  state.profileActivity = act;
+  state.view = 'profile';
+  render();
+}
+
+function changeMonth(delta) {
+  state.currentDate.setMonth(state.currentDate.getMonth() + delta);
+  state.selectedDate = null;
+  render();
+}
+
+function toggleDone(dateStr, actId) {
+  const current = isDone(dateStr, actId);
+  setDone(dateStr, actId, !current);
+  showToast(current ? 'Unmarked' : '✓ Done!');
+  render();
+}
+
+function deleteActivity(actId) {
+  if (!confirm('Remove this activity? Your past logs for it will be kept.')) return;
+  state.activities = state.activities.filter(a => a.id !== actId);
+  saveState();
+  showToast('Activity removed');
+  render();
+}
+
+function renderCharts() {
+  // charts rendered via bar-list (pure HTML, no canvas needed for simplicity)
+}
+
+// ═══════════════════════════════════════════════
+// DAILY REMINDER CHECK
+// ═══════════════════════════════════════════════
+function checkReminders() {
+  if (Notification.permission !== 'granted') return;
+  const reminderTime = state.reminders.daily;
+  if (!reminderTime) return;
+  const now = new Date();
+  const [rh, rm] = reminderTime.split(':').map(Number);
+  if (now.getHours() === rh && now.getMinutes() === rm) {
+    const todayStr = today();
+    const undone = state.activities.filter(a => !isDone(todayStr, a.id));
+    if (undone.length > 0) {
+      new Notification('Second Brain reminder', {
+        body: `${undone.length} activity${undone.length>1?'s':''} left today: ${undone.map(a=>a.name).join(', ')}`,
+        icon: '🧠'
+      });
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+loadState();
+
+document.getElementById('theme-btn').textContent = state.theme === 'light' ? '🌙' : '☀️';
+document.getElementById('theme-btn').onclick = () => {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  if (state.theme === 'light') {
+    document.documentElement.setAttribute('data-theme','light');
+    document.getElementById('theme-btn').textContent = '🌙';
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    document.getElementById('theme-btn').textContent = '☀️';
+  }
+  saveState();
+};
+document.getElementById('settings-btn').onclick = openSettingsSheet;
+
+render();
+setInterval(checkReminders, 60000);
+</script>
+</body>
+</html>
